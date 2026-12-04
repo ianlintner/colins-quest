@@ -1,0 +1,12 @@
+rom/
+tools_ref/
+build/*.nes
+build/*.wav
+build/*.mp3
+analysis/
+assets/midi_refs/
+assets/concepts/
+assets/audio/*.bin
+audio/
+__pycache__/
+*.pyc
