@@ -54,8 +54,8 @@ Outputs:
 - **House-gift portraits (`src/colin_portraits.py`, `assets/portraits/*.txt`):** the
   five 64×72 sprite portraits (Morticia, Wednesday, Pugsley, Grandmama, Thing) are
   redrawn as Nadja, Guillermo, Laszlo, Nandor, and the Nadja doll. The builder
-  re-tiles them with de-duplication (235 tiles in CHR pages 20/28), rewrites the bank 5
-  metasprite lists (`$8982–$8D9A`, 1,037/1,049 bytes, 258 sprites) and the 7-entry
+  re-tiles them with de-duplication (238 tiles in CHR pages 20/28), rewrites the bank 5
+  metasprite lists (`$8982–$8D9A`, 1,045/1,049 bytes, 260 sprites) and the 7-entry
   pointer table at `$8974`. Art files use `?` for pixels kept from the original room
   background, filled in from your base ROM at build time.
 - **Gameplay QoL (`src/colin_qol.py`):**
@@ -93,8 +93,8 @@ python3 src/verify_wave2.py        # 4-HP HUD, bullet wall-pass A/B vs base ROM,
 python3 src/verify_audio.py all    # per-frame $4000-$4015 APU trace + 2A03 WAV/MP3 for all 6 tracks
 ```
 
-Latest runs: `ok=True`, `exit_code=0`, IPS byte-exact round-trip verified (986 records,
-26,230 bytes), title palette `0F061630 0F263637 0F071727 0F163730`, gameplay SPR0
+Latest runs: `ok=True`, `exit_code=0`, IPS byte-exact round-trip verified (975 records,
+26,267 bytes), title palette `0F061630 0F263637 0F071727 0F163730`, gameplay SPR0
 `0F 0F 37 36`, 4-block HEALTH HUD + bullet wall-pass A/B verified against base ROM,
 all 7 house-gift cutscenes opened live (portraits pixel-exact against the authored art),
 `dpcm_triggers=0` and full 4-channel loop wrap verified across all 6 tracks.
