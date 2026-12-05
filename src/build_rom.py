@@ -10,6 +10,8 @@ from pathlib import Path
 
 import colin_art
 import colin_music
+import colin_qol
+import colin_text
 
 ROOT = Path(__file__).resolve().parents[1]
 ROM = ROOT / 'rom/base.nes'
@@ -22,6 +24,10 @@ rom = bytearray(ROM.read_bytes())
 music_stats = colin_music.apply_music(rom, AUDIO)
 print('MUSIC:', music_stats)
 colin_art.apply(rom)
+text_stats = colin_text.apply_text(rom)
+print('TEXT:', text_stats)
+qol_stats = colin_qol.apply_qol(rom)
+print('QOL:', qol_stats)
 
 patched = bytes(rom)
 base = ROM.read_bytes()

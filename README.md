@@ -46,21 +46,36 @@ Outputs:
   are preserved untouched. All 10 copies of gameplay sprite palette 0 (`$C4A8` etc.)
   are changed from `0F 0F 11 36` to `0F 0F 37 36` (black outlines/glasses/tie/shoes,
   warm cream/beige suit, pale peach bald head and hands).
+- **Dialogue (`src/colin_text.py`):** replaces all 7 Bank 5 house-gift messages
+  (`$888E–$8973`, 214/216 bytes) with Staten Island roommate gifts — **Nadja** (Whip),
+  **Guillermo** (Vice Grips), **Laszlo** (TNT), **Nandor** (Nooses), **The Guide**
+  (Potions), **Nadja Doll** (Invisible Potions), and **Sean** (Missiles) — centered
+  for the 32-column NES screen using the verified CHR page 19/27 font (`A–Z`, space,
+  `.` = `0x5B`).
+- **Gameplay QoL (`src/colin_qol.py`):**
+  - **4 Starting Life Bars** (PRG Bank 4 `$A754`): starts Colin with full 4 HP bars
+    instead of brutal 2-hit resets.
+  - **Energy Vampire Weapon Immunity** (PRG Bank 6 `$98A6` & `$98C4`): blue GUN/WHIP
+    curse orbs despawn cleanly without downgrading weapon levels.
+  - **Bullet Wall-Pass** (PRG Bank 7 `$E871`): player shots pass cleanly over curbs,
+    walls, and hedges while retaining normal range expiry and enemy collision.
 - **Music (`src/colin_music.py`):** full 4-channel (SQ1, SQ2, TRI, NOISE) looping
-  arrangements compiled for the existing Sunsoft driver in PRG bank 3, placed strictly
-  in verified safe regions owned only by tracks 00–02 (`$AC01–$B33F`, `$A198–$A8F0`,
-  `$8D45–$9451`, `$89B3–$8D33`; 3,723 bytes used), with DPCM cleanly silenced via
-  `$946D` (`0xFF`) so no original Fester's Quest DPCM bassline clashes:
-  - **Track 00 (`$8998`, Title) & Track 01 (`$9452`, Intro):** 16-bar seamless loop
-    (2,048 frames, G minor, 112.5 BPM) NES chiptune arrangement of *"You're Dead"*
-    (vocal lead + vibrato, plucked 12.5%-duty acoustic guitar, true-octave Triangle
-    bass vamp, and brushed noise percussion).
-  - **Track 02 (`$A17D`, Overworld):** 16-bar seamless loop (1,792 frames, D harmonic
-    minor, 128.6 BPM) original WWDITS-inspired *"Staten Island Nocturne"* (Sunsoft
-    50%-duty echo lead, 25%-duty baroque harpsichord arpeggios, octave-bounce Triangle
-    bass, and driving noise percussion).
-  - Verify real hardware APU output from Mesen2 (`emu-qa`) and render 2A03 WAV/MP3:
-    `python3 src/verify_audio.py both`.
+  arrangements replacing **all 6 main gameplay BGM themes** in PRG bank 3, placed
+  strictly inside verified safe regions owned exclusively by tracks `{0,1,2,3,4,6,7,8}`
+  plus the unowned `$AC01–$B33F` gap (7,805 / 10,620 bytes used; tracks 5 and 9–72
+  untouched), with DPCM silenced via `$946D` (`0xFF`):
+  - **Track 00 (`$8998`, Title) & Track 01 (`$9452`, Intro):** *"You're Dead"* (G minor,
+    112.5 BPM, 16 bars / 2,048 frames).
+  - **Track 02 (`$A17D`, Overworld):** *"Staten Island Nocturne"* (D harmonic minor,
+    128.6 BPM, 16 bars / 1,792 frames).
+  - **Track 03 (`$9532`, Boss Battle):** *"Vampiric Council Showdown"* (E Phrygian/minor,
+    150 BPM, 16 bars / 1,536 frames).
+  - **Track 04 & 07 (`$9B57`, Underground / Sewer):** *"Sewer Stalker"* (A minor/Dorian,
+    120 BPM, 12 bars / 1,440 frames).
+  - **Track 06 (`$A8F1`, 3D Building Maze):** *"Hallway of Endless Small Talk"*
+    (C harmonic minor, 3/4 haunted waltz, 12 bars / 1,080 frames).
+  - **Track 08 (`$B340`, Game Over):** *"Emotionally Drained"* (G minor lament,
+    100 BPM, 8 bars / 1,152 frames).
 
 ## Verification
 
@@ -68,13 +83,15 @@ Requires a headless Mesen2 `emu-qa` HTTP runner (`EMU_QA_URL`, default `http://1
 
 ```bash
 python3 src/verify_sprites.py      # title + 4-direction gameplay & firing + PPU $3F00-$3F1F
-python3 src/verify_audio.py both   # per-frame $4000-$4015 APU trace + 2A03 WAV/MP3 render
+python3 src/verify_wave2.py        # 4-HP HUD, bullet wall-pass A/B vs base ROM, house dialogue
+python3 src/verify_audio.py all    # per-frame $4000-$4015 APU trace + 2A03 WAV/MP3 for all 6 tracks
 ```
 
-Latest runs: `ok=True`, `exit_code=0`, IPS byte-exact round-trip verified (319 records,
-11,102 bytes), title palette `0F061630 0F263637 0F071727 0F163730`, gameplay SPR0
-`0F 0F 37 36`, zero unintended DPCM triggers (`dpcm_triggers=0`), and full seamless
-loop wrap on both tracks.
+Latest runs: `ok=True`, `exit_code=0`, IPS byte-exact round-trip verified (461 records,
+16,064 bytes), title palette `0F061630 0F263637 0F071727 0F163730`, gameplay SPR0
+`0F 0F 37 36`, 4-block HEALTH HUD + bullet wall-pass A/B verified against base ROM,
+House 0 & House 5 dialogue visually verified on live PPU, `dpcm_triggers=0` and full
+4-channel loop wrap verified across all 6 tracks.
 
 ## Status / caveats
 

@@ -2,13 +2,22 @@
 
 Compiles 4-channel (SQ1, SQ2, TRI, NOISE) looping music streams for Fester's Quest's
 Sunsoft sound engine (PRG bank 3, $8000-$BFFF), placing all envelopes and streams strictly
-inside verified safe regions owned only by tracks 0, 1, and 2 (never touching tracks 3..72).
+inside verified safe regions owned only by replaced BGM tracks {0,1,2,3,4,6,7,8} plus the
+unowned bank-3 gap $AC01-$B33F (never touching tracks 5, 9..72 or any track header).
 
 Tracks patched:
   - Track 00 ($8998, Title Screen) & Track 01 ($9452, Intro): "You're Dead" NES parody
     arrangement (G minor, 112.5 BPM, 16-bar seamless loop).
-  - Track 02 ($A17D, Overworld BGM): "Staten Island Nocturne" original WWDITS-inspired
-    vampire-hunt overworld theme (D harmonic minor, 128.6 BPM, 16-bar seamless loop).
+  - Track 02 ($A17D, Overworld BGM): "Staten Island Nocturne" (D harmonic minor,
+    128.6 BPM, 16-bar seamless loop).
+  - Track 03 ($9532, Boss Battle): "Vampiric Council Showdown" (E Phrygian/minor,
+    150 BPM, 16-bar seamless loop).
+  - Track 04 & 07 ($9B57, Underground / Sewer): "Sewer Stalker" (A minor/Dorian,
+    120 BPM, 12-bar seamless loop).
+  - Track 06 ($A8F1, 3D Building Maze): "Hallway of Endless Small Talk" (C harmonic
+    minor, 3/4 haunted waltz, 12-bar seamless loop).
+  - Track 08 ($B340, Game Over): "Emotionally Drained" (G minor lament, 100 BPM,
+    8-bar seamless loop).
 """
 from __future__ import annotations
 
@@ -17,13 +26,23 @@ from pathlib import Path
 BANK3_ROM_OFF = 16 + 3 * 16384
 SILENT_STREAM_ADDR = 0x946D  # verified 0xFF byte owned only by Track 01
 
-# Verified safe bank-3 ranges (not owned by tracks 03..72 per src/sunsoft_walk.py),
-# keeping the 27-byte track headers at $8998 (T00), $9452 (T01), and $A17D (T02) intact.
+# Verified safe bank-3 ranges (owned exclusively by {0,1,2,3,4,6,7,8} or unowned gap,
+# strictly excluding all 27-byte track headers and $946D per src/sunsoft_walk.py).
 SAFE_REGIONS: list[tuple[int, int]] = [
-    (0xAC01, 0xB340),  # 1,855 bytes (unowned gap before Track 08)
-    (0xA198, 0xA8F1),  # 1,881 bytes (Track 02 body after header)
-    (0x8D45, 0x9452),  # 1,805 bytes (Track 00 body before Track 01 header)
-    (0x89B3, 0x8D34),  #   897 bytes (Track 00 body after header)
+    (0xA90C, 0xB340),  # 2,612 bytes (Track 06 body + unowned gap before Track 08)
+    (0xA198, 0xA894),  # 1,788 bytes (Track 02 body)
+    (0x954D, 0x9B57),  # 1,546 bytes (Track 03 body)
+    (0x9B72, 0xA0AC),  # 1,338 bytes (Track 04/07 body)
+    (0x8E19, 0x9105),  #   748 bytes (Track 00 body)
+    (0x912F, 0x939C),  #   621 bytes (Track 00 body)
+    (0x8BD8, 0x8DFD),  #   549 bytes (Track 00 body)
+    (0xB35B, 0xB569),  #   526 bytes (Track 08 body)
+    (0x8A13, 0x8BBC),  #   425 bytes (Track 00 body)
+    (0x946F, 0x9532),  #   195 bytes (Track 01 body)
+    (0x93A4, 0x940B),  #   103 bytes (Track 00 DPCM)
+    (0x9413, 0x9452),  #    63 bytes (Track 00 tail)
+    (0xA89B, 0xA8D6),  #    59 bytes (Track 02 tail)
+    (0x89CE, 0x89FD),  #    47 bytes (Track 00 head)
 ]
 
 # Verified Sunsoft noise note indices (low byte of $86C3 table -> $400E noise period)
@@ -444,6 +463,294 @@ def build_overworld_score() -> dict[str, list[tuple[str | None, int]]]:
     return {'sq1': sq1, 'sq2': sq2, 'tri': tri, 'noi': noi}
 
 
+# ---------------------------------------------------------------------------
+# Score 3: "Vampiric Council Showdown" (Boss Battle BGM — Track 03)
+# Key: E minor / Phrygian | Tempo: 150 BPM (Q=24f, E=12f, S=6f, dE=18f, Bar=96f)
+# 16 bars = 1,536 frames (~25.56 seconds per seamless loop)
+# ---------------------------------------------------------------------------
+
+def build_boss_score() -> dict[str, list[tuple[str | None, int]]]:
+    S, E, dE, Q, H = 6, 12, 18, 24, 48
+
+    def ost(a: str, b: str, c: str, d: str) -> list[tuple[str | None, int]]:
+        return [(a, E), (b, E), (c, E), (d, E), (a, E), (b, E), (c, E), (d, E)]
+
+    def slap(lo: str, hi: str, fifth: str, walk: str) -> list[tuple[str | None, int]]:
+        return [(lo, E), (hi, E), (lo, E), (fifth, E), (lo, E), (hi, E), (fifth, E), (walk, E)]
+
+    beat_boss: list[tuple[str | None, int]] = [
+        ('K', E), ('K', S), ('H', S), ('S', E), ('H', E),
+        ('K', E), ('S', S), ('K', S), ('S', E), ('T', E),
+    ]
+    beat_fill: list[tuple[str | None, int]] = [
+        ('K', E), ('S', E), ('K', S), ('S', S), ('T', E),
+        ('S', S), ('S', S), ('T', S), ('T', S), ('K', E), ('S', E),
+    ]
+
+    sq1: list[tuple[str | None, int]] = [
+        # Bars 1-4: Phrygian Assault (Em -> F -> Em -> B7)
+        ('E5', dE), ('F5', S), ('E5', E), ('D5', E), ('E5', E), ('G5', E), ('B4', Q),
+        ('F5', dE), ('G5', S), ('F5', E), ('E5', E), ('C5', Q), ('A4', E), ('C5', E),
+        ('E5', E), ('G5', E), ('A5', E), ('G5', E), ('F5', E), ('E5', E), ('D5', E), ('C5', E),
+        ('B4', Q), ('D#5', E), ('F#5', E), ('B5', Q), ('A5', E), ('F#5', E),
+        # Bars 5-8: Council Retaliation (Em -> F -> G -> B7)
+        ('G5', dE), ('A5', S), ('G5', E), ('F5', E), ('E5', E), ('D5', E), ('E5', Q),
+        ('F5', E), ('A5', E), ('C6', Q), ('B5', E), ('A5', E), ('G5', E), ('F5', E),
+        ('G5', dE), ('F5', S), ('E5', E), ('D5', E), ('G5', E), ('A5', E), ('B5', Q),
+        ('F#5', E), ('D#5', E), ('B4', E), ('D#5', E), ('F#5', E), ('A5', E), ('G5', E), ('F#5', E),
+        # Bars 9-12: Energy Drain Climax (C -> D -> Em -> G)
+        ('C5', Q), ('E5', E), ('G5', E), ('A5', E), ('G5', E), ('F5', E), ('E5', E),
+        ('D5', Q), ('F#5', E), ('A5', E), ('G5', E), ('F#5', E), ('E5', E), ('D5', E),
+        ('E5', dE), ('B4', S), ('E5', E), ('G5', E), ('B5', Q), ('A5', E), ('G5', E),
+        ('G5', E), ('F#5', E), ('E5', E), ('D5', E), ('C5', E), ('B4', E), ('A4', E), ('G4', E),
+        # Bars 13-16: Final Rush (Am -> F -> Em -> B7)
+        ('A4', dE), ('C5', S), ('E5', E), ('A5', E), ('G5', E), ('F5', E), ('E5', E), ('C5', E),
+        ('F5', dE), ('E5', S), ('D5', E), ('C5', E), ('A4', Q), ('C5', E), ('F5', E),
+        ('E5', E), ('G5', E), ('B5', Q), ('A5', E), ('G5', E), ('F#5', E), ('E5', E),
+        ('D#5', Q), ('F#5', E), ('A5', E), ('B5', S), ('A5', S), ('G5', S), ('F#5', S), ('D#5', Q),
+    ]
+
+    sq2: list[tuple[str | None, int]] = (
+        ost('E4', 'B4', 'G4', 'B4') +
+        ost('F4', 'C5', 'A4', 'C5') +
+        ost('E4', 'B4', 'G4', 'B4') +
+        ost('B3', 'F#4', 'D#4', 'A4') +
+        ost('E4', 'G4', 'B4', 'G4') +
+        ost('F4', 'A4', 'C5', 'A4') +
+        ost('G4', 'B4', 'D5', 'B4') +
+        ost('B3', 'D#4', 'F#4', 'A4') +
+        ost('C4', 'E4', 'G4', 'E4') +
+        ost('D4', 'F#4', 'A4', 'F#4') +
+        ost('E4', 'G4', 'B4', 'G4') +
+        ost('G4', 'B4', 'D5', 'B4') +
+        ost('A3', 'C4', 'E4', 'C4') +
+        ost('F4', 'A4', 'C5', 'A4') +
+        ost('E4', 'G4', 'B4', 'G4') +
+        ost('B3', 'D#4', 'F#4', 'B4')
+    )
+
+    tri: list[tuple[str | None, int]] = (
+        slap('E2', 'E3', 'B2', 'D3') +
+        slap('F2', 'F3', 'C3', 'E2') +
+        slap('E2', 'E3', 'B2', 'G2') +
+        slap('B2', 'B3', 'F#3', 'A2') +
+        slap('E2', 'E3', 'B2', 'E3') +
+        slap('F2', 'F3', 'C3', 'F2') +
+        slap('G2', 'G3', 'D3', 'F#2') +
+        slap('B2', 'F#3', 'A2', 'D#3') +
+        slap('C3', 'C4', 'G3', 'B2') +
+        slap('D3', 'D4', 'A3', 'C3') +
+        slap('E2', 'E3', 'B2', 'D3') +
+        slap('G2', 'G3', 'D3', 'B2') +
+        slap('A2', 'A3', 'E3', 'G2') +
+        slap('F2', 'F3', 'C3', 'F2') +
+        slap('E2', 'E3', 'B2', 'G2') +
+        slap('B2', 'B3', 'F#3', 'D#3')
+    )
+
+    noi: list[tuple[str | None, int]] = (beat_boss * 7 + beat_fill) * 2
+    return {'sq1': sq1, 'sq2': sq2, 'tri': tri, 'noi': noi}
+
+
+# ---------------------------------------------------------------------------
+# Score 4: "Sewer Stalker" (Underground / Sewer BGM — Tracks 04 & 07)
+# Key: A minor / Dorian | Tempo: 120 BPM (E=15f, Q=30f, dQ=45f, H=60f, Bar=120f)
+# 12 bars = 1,440 frames (~23.96 seconds per seamless loop)
+# ---------------------------------------------------------------------------
+
+def build_sewer_score() -> dict[str, list[tuple[str | None, int]]]:
+    E, Q, dQ, H = 15, 30, 45, 60
+
+    def drip(a: str, b: str, c: str) -> list[tuple[str | None, int]]:
+        return [(None, E), (a, E), (b, E), (None, E), (c, E), (None, E), (b, E), (a, E)]
+
+    def funk_bass(r: str, m3: str, p4: str, tr: str, p5: str, b7: str) -> list[tuple[str | None, int]]:
+        return [(r, Q), (m3, E), (p4, E), (tr, E), (p5, E), (b7, E), (p5, E)]
+
+    beat_sewer: list[tuple[str | None, int]] = [
+        ('K', Q), ('h', E), ('R', E), ('K', E), ('h', E), ('S', Q),
+    ]
+    beat_fill: list[tuple[str | None, int]] = [
+        ('K', E), ('h', E), ('R', E), ('K', E), ('T', E), ('S', E), ('T', E), ('R', E),
+    ]
+
+    sq1: list[tuple[str | None, int]] = [
+        # Bars 1-4: Pipe Creep (Am -> Am -> Dm -> E7)
+        ('A4', dQ), ('C5', E), ('B4', E), ('A4', E), ('G4', Q),
+        ('E4', Q), ('A4', E), ('C5', E), ('D5', E), ('C5', E), ('B4', Q),
+        ('D5', dQ), ('F5', E), ('E5', E), ('D5', E), ('C5', Q),
+        ('B4', Q), ('G#4', E), ('B4', E), ('E5', Q), (None, Q),
+        # Bars 5-8: Subterranean Jazz-Vampire (Am -> F -> Dm -> E7)
+        ('A4', E), ('C5', E), ('E5', Q), ('D#5', E), ('E5', E), ('C5', Q),
+        ('F5', dQ), ('E5', E), ('D5', E), ('C5', E), ('A4', Q),
+        ('D5', E), ('F5', E), ('A5', Q), ('G5', E), ('F5', E), ('E5', E), ('D5', E),
+        ('E5', Q), ('D5', E), ('C5', E), ('B4', Q), ('G#4', Q),
+        # Bars 9-12: Sewer Turnaround (C -> G -> F -> E7)
+        ('C5', dQ), ('E5', E), ('G5', Q), ('E5', Q),
+        ('D5', dQ), ('B4', E), ('G4', Q), ('B4', Q),
+        ('C5', E), ('A4', E), ('F4', Q), ('A4', E), ('C5', E), ('D5', Q),
+        ('E5', Q), ('B4', E), ('G#4', E), ('E4', Q), (None, Q),
+    ]
+
+    sq2: list[tuple[str | None, int]] = (
+        drip('E4', 'A4', 'C5') +
+        drip('E4', 'G4', 'C5') +
+        drip('F4', 'A4', 'D5') +
+        drip('E4', 'G#4', 'B4') +
+        drip('E4', 'A4', 'C5') +
+        drip('F4', 'A4', 'C5') +
+        drip('F4', 'A4', 'D5') +
+        drip('E4', 'G#4', 'D5') +
+        drip('E4', 'G4', 'C5') +
+        drip('D4', 'G4', 'B4') +
+        drip('F4', 'A4', 'C5') +
+        drip('E4', 'G#4', 'B4')
+    )
+
+    tri: list[tuple[str | None, int]] = (
+        funk_bass('A2', 'C3', 'D3', 'D#3', 'E3', 'G3') +
+        funk_bass('A2', 'C3', 'D3', 'D#3', 'E3', 'G2') +
+        funk_bass('D2', 'F2', 'G2', 'G#2', 'A2', 'C3') +
+        funk_bass('E2', 'G#2', 'A2', 'B2', 'D3', 'B2') +
+        funk_bass('A2', 'C3', 'D3', 'D#3', 'E3', 'G3') +
+        funk_bass('F2', 'A2', 'Bb2', 'B2', 'C3', 'E3') +
+        funk_bass('D2', 'F2', 'G2', 'G#2', 'A2', 'C3') +
+        funk_bass('E2', 'G#2', 'B2', 'D3', 'E3', 'B2') +
+        funk_bass('C3', 'E3', 'F3', 'F#3', 'G3', 'E3') +
+        funk_bass('G2', 'B2', 'C3', 'C#3', 'D3', 'B2') +
+        funk_bass('F2', 'A2', 'Bb2', 'B2', 'C3', 'A2') +
+        funk_bass('E2', 'G#2', 'B2', 'C3', 'B2', 'G#2')
+    )
+
+    noi: list[tuple[str | None, int]] = (beat_sewer * 5 + beat_fill) * 2
+    return {'sq1': sq1, 'sq2': sq2, 'tri': tri, 'noi': noi}
+
+
+# ---------------------------------------------------------------------------
+# Score 5: "Hallway of Endless Small Talk" (3D Building Maze — Track 06)
+# Key: C harmonic minor | 3/4 Haunted Waltz (E=15f, Q=30f, H=60f, dH=90f, Bar=90f)
+# 12 bars = 1,080 frames (~17.97 seconds per seamless loop)
+# ---------------------------------------------------------------------------
+
+def build_maze_score() -> dict[str, list[tuple[str | None, int]]]:
+    E, Q, H, dH = 15, 30, 60, 90
+
+    def waltz_ch(a: str, b: str, c: str) -> list[tuple[str | None, int]]:
+        return [(None, Q), (a, E), (b, E), (c, Q)]
+
+    def waltz_bass(root: str, fifth: str) -> list[tuple[str | None, int]]:
+        return [(root, Q), (fifth, Q), (fifth, Q)]
+
+    waltz_noi: list[tuple[str | None, int]] = [('K', Q), ('h', Q), ('H', Q)]
+
+    sq1: list[tuple[str | None, int]] = [
+        # Bars 1-4: Haunted Parlor Waltz (Cm -> Fm -> G7 -> Cm)
+        ('G4', Q), ('C5', Q), ('Eb5', Q),
+        ('D5', H), ('C5', Q),
+        ('B4', Q), ('D5', Q), ('F5', Q),
+        ('Eb5', H), ('C5', Q),
+        # Bars 5-8: Winding Corridors (Ab -> Fm -> G7 -> G7)
+        ('Eb5', Q), ('F5', E), ('Eb5', E), ('D5', Q),
+        ('C5', Q), ('Ab4', Q), ('C5', Q),
+        ('B4', Q), ('D5', Q), ('G5', Q),
+        ('F5', Q), ('D5', Q), ('B4', Q),
+        # Bars 9-12: Colin's Monologue (Cm -> Ab -> Ddim -> G7)
+        ('C5', Q), ('Eb5', Q), ('G5', Q),
+        ('Ab5', H), ('F5', Q),
+        ('D5', Q), ('F5', E), ('Eb5', E), ('D5', Q),
+        ('B4', H), ('G4', Q),
+    ]
+
+    sq2: list[tuple[str | None, int]] = (
+        waltz_ch('C4', 'Eb4', 'G4') +
+        waltz_ch('C4', 'F4', 'Ab4') +
+        waltz_ch('B3', 'D4', 'G4') +
+        waltz_ch('C4', 'Eb4', 'G4') +
+        waltz_ch('C4', 'Eb4', 'Ab4') +
+        waltz_ch('C4', 'F4', 'Ab4') +
+        waltz_ch('B3', 'D4', 'G4') +
+        waltz_ch('B3', 'F4', 'G4') +
+        waltz_ch('C4', 'Eb4', 'G4') +
+        waltz_ch('C4', 'Eb4', 'Ab4') +
+        waltz_ch('D4', 'F4', 'Ab4') +
+        waltz_ch('B3', 'D4', 'G4')
+    )
+
+    tri: list[tuple[str | None, int]] = (
+        waltz_bass('C3', 'G2') +
+        waltz_bass('F2', 'C3') +
+        waltz_bass('G2', 'D3') +
+        waltz_bass('C3', 'G2') +
+        waltz_bass('Ab2', 'Eb3') +
+        waltz_bass('F2', 'C3') +
+        waltz_bass('G2', 'D3') +
+        waltz_bass('G2', 'B2') +
+        waltz_bass('C3', 'G2') +
+        waltz_bass('Ab2', 'Eb3') +
+        waltz_bass('D2', 'Ab2') +
+        waltz_bass('G2', 'B2')
+    )
+
+    noi: list[tuple[str | None, int]] = waltz_noi * 12
+    return {'sq1': sq1, 'sq2': sq2, 'tri': tri, 'noi': noi}
+
+
+# ---------------------------------------------------------------------------
+# Score 6: "Emotionally Drained" (Game Over BGM — Track 08)
+# Key: G minor | Tempo: 100 BPM (E=18f, Q=36f, dQ=54f, H=72f, Bar=144f)
+# 8 bars = 1,152 frames (~19.17 seconds per seamless loop)
+# ---------------------------------------------------------------------------
+
+def build_gameover_score() -> dict[str, list[tuple[str | None, int]]]:
+    E, Q, dQ, H = 18, 36, 54, 72
+
+    def lament_arp(a: str, b: str, c: str, d: str) -> list[tuple[str | None, int]]:
+        return [(a, Q), (b, Q), (c, Q), (d, Q)]
+
+    def heart_bass(root: str, fifth: str) -> list[tuple[str | None, int]]:
+        return [(root, H), (fifth, Q), (root, Q)]
+
+    slow_noi: list[tuple[str | None, int]] = [('K', H), ('h', Q), ('R', Q)]
+
+    sq1: list[tuple[str | None, int]] = [
+        # Bars 1-4: Descending Vampire Sigh (Gm -> F -> Eb -> D7)
+        ('D5', dQ), ('C5', E), ('Bb4', H),
+        ('C5', dQ), ('Bb4', E), ('A4', H),
+        ('Bb4', dQ), ('A4', E), ('G4', Q), ('Bb4', Q),
+        ('A4', H), ('F#4', H),
+        # Bars 5-8: Empty Room Resolution (Cm -> Gm -> D7 -> Gm)
+        ('C5', Q), ('Eb5', Q), ('D5', Q), ('C5', Q),
+        ('Bb4', dQ), ('A4', E), ('G4', H),
+        ('A4', Q), ('G4', E), ('F#4', E), ('A4', Q), ('F#4', Q),
+        ('G4', H), (None, H),
+    ]
+
+    sq2: list[tuple[str | None, int]] = (
+        lament_arp('G3', 'Bb3', 'D4', 'Bb3') +
+        lament_arp('F3', 'A3', 'C4', 'A3') +
+        lament_arp('Eb3', 'G3', 'Bb3', 'G3') +
+        lament_arp('D3', 'F#3', 'A3', 'C4') +
+        lament_arp('C4', 'Eb4', 'G4', 'Eb4') +
+        lament_arp('G3', 'Bb3', 'D4', 'Bb3') +
+        lament_arp('D3', 'F#3', 'A3', 'C4') +
+        lament_arp('G3', 'Bb3', 'D4', 'G3')
+    )
+
+    tri: list[tuple[str | None, int]] = (
+        heart_bass('G2', 'D3') +
+        heart_bass('F2', 'C3') +
+        heart_bass('Eb2', 'Bb2') +
+        heart_bass('D2', 'A2') +
+        heart_bass('C3', 'G2') +
+        heart_bass('G2', 'D2') +
+        heart_bass('D2', 'A2') +
+        heart_bass('G2', 'D2')
+    )
+
+    noi: list[tuple[str | None, int]] = slow_noi * 8
+    return {'sq1': sq1, 'sq2': sq2, 'tri': tri, 'noi': noi}
+
+
 def _track_header(sq1: int, sq2: int, tri: int, noi: int, dpcm: int = SILENT_STREAM_ADDR) -> bytes:
     """Build a 27-byte Sunsoft 4-channel + silent-DPCM track header."""
     return bytes([
@@ -461,8 +768,47 @@ def _write_bank3(rom: bytearray, addr: int, data: bytes) -> None:
     rom[off:off + len(data)] = data
 
 
+def _place_score(
+    rom: bytearray,
+    alloc: Bank3Allocator,
+    score: dict[str, list[tuple[str | None, int]]],
+    env_addrs: dict[str, int],
+    melodic_cfgs: list[tuple[str, dict]],
+    label: str,
+    audio_out_dir: Path | None,
+    file_prefix: str,
+) -> tuple[bytes, int]:
+    ptrs: dict[str, int] = {}
+    frames: dict[str, int] = {}
+    for ch, cfg in melodic_cfgs:
+        probe, _ = compile_melodic_stream(score[ch], ch, 0xAC00, **cfg)
+        addr = alloc.alloc(len(probe))
+        blob, total_f = compile_melodic_stream(score[ch], ch, addr, **cfg)
+        assert len(blob) == len(probe)
+        _write_bank3(rom, addr, blob)
+        ptrs[ch] = addr
+        frames[ch] = total_f
+        if audio_out_dir is not None:
+            (audio_out_dir / f'{file_prefix}_{ch}.bin').write_bytes(blob)
+
+    probe_n, _ = compile_noise_stream(score['noi'], 0xAC00, env_addrs)
+    addr_n = alloc.alloc(len(probe_n))
+    blob_n, tf_n = compile_noise_stream(score['noi'], addr_n, env_addrs)
+    assert len(blob_n) == len(probe_n)
+    _write_bank3(rom, addr_n, blob_n)
+    ptrs['noi'] = addr_n
+    frames['noi'] = tf_n
+    if audio_out_dir is not None:
+        (audio_out_dir / f'{file_prefix}_noi.bin').write_bytes(blob_n)
+
+    assert len(set(frames.values())) == 1, f'{label} channel frame mismatch: {frames}'
+    hdr = _track_header(ptrs['sq1'], ptrs['sq2'], ptrs['tri'], ptrs['noi'])
+    assert len(hdr) == 27
+    return hdr, frames['sq1']
+
+
 def apply_music(rom: bytearray, audio_out_dir: Path | None = None) -> dict[str, int]:
-    """Compile and patch Colin's Quest intro/title and overworld music into PRG bank 3."""
+    """Compile and patch all 6 Colin's Quest BGM themes into PRG bank 3."""
     alloc = Bank3Allocator(SAFE_REGIONS)
 
     # 1) Place all custom envelopes in safe bank-3 space
@@ -472,81 +818,79 @@ def apply_music(rom: bytearray, audio_out_dir: Path | None = None) -> dict[str, 
         _write_bank3(rom, addr, data)
         env_addrs[name] = addr
 
-    # 2) Compile & place Title/Intro ("You're Dead" parody arrangement)
-    title = build_title_score()
-    title_ptrs: dict[str, int] = {}
-    title_frames: dict[str, int] = {}
-    for ch, cfg in [
-        ('sq1', dict(env_addr=env_addrs['vocal'], vibrato=(12, 1, 3), staccato_gap=0)),
-        ('sq2', dict(env_addr=env_addrs['pluck'], vibrato=None, staccato_gap=0)),
-        ('tri', dict(env_addr=None, direct_vol=0xFF, vibrato=None, staccato_gap=2)),
-    ]:
-        # Two-pass compile so loop_addr uses the exact allocated address
-        probe, _ = compile_melodic_stream(title[ch], ch, 0xAC00, **cfg)
-        addr = alloc.alloc(len(probe))
-        blob, total_f = compile_melodic_stream(title[ch], ch, addr, **cfg)
-        assert len(blob) == len(probe)
-        _write_bank3(rom, addr, blob)
-        title_ptrs[ch] = addr
-        title_frames[ch] = total_f
-        if audio_out_dir is not None:
-            (audio_out_dir / f'intro_{ch}.bin').write_bytes(blob)
+    # 2) Compile & place all 6 scores
+    title_hdr, title_f = _place_score(
+        rom, alloc, build_title_score(), env_addrs,
+        [
+            ('sq1', dict(env_addr=env_addrs['vocal'], vibrato=(12, 1, 3), staccato_gap=0)),
+            ('sq2', dict(env_addr=env_addrs['pluck'], vibrato=None, staccato_gap=0)),
+            ('tri', dict(env_addr=None, direct_vol=0xFF, vibrato=None, staccato_gap=2)),
+        ],
+        'Title', audio_out_dir, 'intro',
+    )
+    over_hdr, over_f = _place_score(
+        rom, alloc, build_overworld_score(), env_addrs,
+        [
+            ('sq1', dict(env_addr=env_addrs['echo'], vibrato=(10, 1, 3), staccato_gap=0)),
+            ('sq2', dict(env_addr=env_addrs['harp'], vibrato=None, staccato_gap=0)),
+            ('tri', dict(env_addr=None, direct_vol=0xFF, vibrato=None, staccato_gap=2)),
+        ],
+        'Overworld', audio_out_dir, 'bgm',
+    )
+    boss_hdr, boss_f = _place_score(
+        rom, alloc, build_boss_score(), env_addrs,
+        [
+            ('sq1', dict(env_addr=env_addrs['echo'], vibrato=(6, 2, 2), staccato_gap=0)),
+            ('sq2', dict(env_addr=env_addrs['harp'], vibrato=None, staccato_gap=0)),
+            ('tri', dict(env_addr=None, direct_vol=0xFF, vibrato=None, staccato_gap=2)),
+        ],
+        'Boss', audio_out_dir, 'boss',
+    )
+    sewer_hdr, sewer_f = _place_score(
+        rom, alloc, build_sewer_score(), env_addrs,
+        [
+            ('sq1', dict(env_addr=env_addrs['vocal'], vibrato=(14, 1, 4), staccato_gap=0)),
+            ('sq2', dict(env_addr=env_addrs['pluck'], vibrato=None, staccato_gap=0)),
+            ('tri', dict(env_addr=None, direct_vol=0xFF, vibrato=None, staccato_gap=2)),
+        ],
+        'Sewer', audio_out_dir, 'sewer',
+    )
+    maze_hdr, maze_f = _place_score(
+        rom, alloc, build_maze_score(), env_addrs,
+        [
+            ('sq1', dict(env_addr=env_addrs['echo'], vibrato=(10, 1, 3), staccato_gap=0)),
+            ('sq2', dict(env_addr=env_addrs['harp'], vibrato=None, staccato_gap=0)),
+            ('tri', dict(env_addr=None, direct_vol=0xFF, vibrato=None, staccato_gap=3)),
+        ],
+        'Maze', audio_out_dir, 'maze',
+    )
+    gameover_hdr, gameover_f = _place_score(
+        rom, alloc, build_gameover_score(), env_addrs,
+        [
+            ('sq1', dict(env_addr=env_addrs['vocal'], vibrato=(16, 1, 4), staccato_gap=0)),
+            ('sq2', dict(env_addr=env_addrs['harp'], vibrato=None, staccato_gap=0)),
+            ('tri', dict(env_addr=None, direct_vol=0xFF, vibrato=None, staccato_gap=4)),
+        ],
+        'GameOver', audio_out_dir, 'gameover',
+    )
 
-    probe_n, _ = compile_noise_stream(title['noi'], 0xAC00, env_addrs)
-    addr_n = alloc.alloc(len(probe_n))
-    blob_n, tf_n = compile_noise_stream(title['noi'], addr_n, env_addrs)
-    assert len(blob_n) == len(probe_n)
-    _write_bank3(rom, addr_n, blob_n)
-    title_ptrs['noi'] = addr_n
-    title_frames['noi'] = tf_n
-    if audio_out_dir is not None:
-        (audio_out_dir / 'intro_noi.bin').write_bytes(blob_n)
-
-    assert len(set(title_frames.values())) == 1, f'Title channel frame mismatch: {title_frames}'
-
-    # 3) Compile & place Overworld BGM ("Staten Island Nocturne")
-    over = build_overworld_score()
-    over_ptrs: dict[str, int] = {}
-    over_frames: dict[str, int] = {}
-    for ch, cfg in [
-        ('sq1', dict(env_addr=env_addrs['echo'], vibrato=(10, 1, 3), staccato_gap=0)),
-        ('sq2', dict(env_addr=env_addrs['harp'], vibrato=None, staccato_gap=0)),
-        ('tri', dict(env_addr=None, direct_vol=0xFF, vibrato=None, staccato_gap=2)),
-    ]:
-        probe, _ = compile_melodic_stream(over[ch], ch, 0xAC00, **cfg)
-        addr = alloc.alloc(len(probe))
-        blob, total_f = compile_melodic_stream(over[ch], ch, addr, **cfg)
-        assert len(blob) == len(probe)
-        _write_bank3(rom, addr, blob)
-        over_ptrs[ch] = addr
-        over_frames[ch] = total_f
-        if audio_out_dir is not None:
-            (audio_out_dir / f'bgm_{ch}.bin').write_bytes(blob)
-
-    probe_on, _ = compile_noise_stream(over['noi'], 0xAC00, env_addrs)
-    addr_on = alloc.alloc(len(probe_on))
-    blob_on, of_n = compile_noise_stream(over['noi'], addr_on, env_addrs)
-    assert len(blob_on) == len(probe_on)
-    _write_bank3(rom, addr_on, blob_on)
-    over_ptrs['noi'] = addr_on
-    over_frames['noi'] = of_n
-    if audio_out_dir is not None:
-        (audio_out_dir / 'bgm_noi.bin').write_bytes(blob_on)
-
-    assert len(set(over_frames.values())) == 1, f'Overworld channel frame mismatch: {over_frames}'
-
-    # 4) Write Track 00 (Title @ $8998), Track 01 (Intro @ $9452), Track 02 (Overworld @ $A17D)
-    title_hdr = _track_header(title_ptrs['sq1'], title_ptrs['sq2'], title_ptrs['tri'], title_ptrs['noi'])
-    over_hdr = _track_header(over_ptrs['sq1'], over_ptrs['sq2'], over_ptrs['tri'], over_ptrs['noi'])
-    assert len(title_hdr) == 27 and len(over_hdr) == 27
-    _write_bank3(rom, 0x8998, title_hdr)
-    _write_bank3(rom, 0x9452, title_hdr)
-    _write_bank3(rom, 0xA17D, over_hdr)
+    # 3) Write all 7 track headers (T04 and T07 share $9B57)
+    _write_bank3(rom, 0x8998, title_hdr)     # Track 00: Title
+    _write_bank3(rom, 0x9452, title_hdr)     # Track 01: Intro
+    _write_bank3(rom, 0xA17D, over_hdr)      # Track 02: Overworld
+    _write_bank3(rom, 0x9532, boss_hdr)      # Track 03: Boss Battle
+    _write_bank3(rom, 0x9B57, sewer_hdr)     # Track 04 & 07: Underground / Sewer
+    _write_bank3(rom, 0xA8F1, maze_hdr)      # Track 06: 3D Building Maze
+    _write_bank3(rom, 0xB340, gameover_hdr)  # Track 08: Game Over
     # Guarantee the silent DPCM sentinel at $946D stays 0xFF
     _write_bank3(rom, SILENT_STREAM_ADDR, bytes([0xFF]))
 
     return {
         'bytes_used': alloc.used,
-        'title_loop_frames': title_frames['sq1'],
-        'overworld_loop_frames': over_frames['sq1'],
+        'title_loop_frames': title_f,
+        'overworld_loop_frames': over_f,
+        'boss_loop_frames': boss_f,
+        'sewer_loop_frames': sewer_f,
+        'maze_loop_frames': maze_f,
+        'gameover_loop_frames': gameover_f,
     }
