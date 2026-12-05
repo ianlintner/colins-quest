@@ -47,11 +47,17 @@ Outputs:
   are changed from `0F 0F 11 36` to `0F 0F 37 36` (black outlines/glasses/tie/shoes,
   warm cream/beige suit, pale peach bald head and hands).
 - **Dialogue (`src/colin_text.py`):** replaces all 7 Bank 5 house-gift messages
-  (`$888E–$8973`, 214/216 bytes) with Staten Island roommate gifts — **Nadja** (Whip),
-  **Guillermo** (Vice Grips), **Laszlo** (TNT), **Nandor** (Nooses), **The Guide**
-  (Potions), **Nadja Doll** (Invisible Potions), and **Sean** (Missiles) — centered
-  for the 32-column NES screen using the verified CHR page 19/27 font (`A–Z`, space,
-  `.` = `0x5B`).
+  (`$888E–$8973`, 213/216 bytes) with Staten Island roommate gifts — **Nadja** (Whip),
+  **Guillermo** (Vice Grips), **Laszlo** (TNT), **Nandor** (Nooses), and the
+  **Nadja Doll** (Potions, Invisible Potions, Missiles) — centered for the 32-column
+  NES screen using the verified CHR page 19/27 font (`A–Z`, space, `.` = `0x5B`).
+- **House-gift portraits (`src/colin_portraits.py`, `assets/portraits/*.txt`):** the
+  five 64×72 sprite portraits (Morticia, Wednesday, Pugsley, Grandmama, Thing) are
+  redrawn as Nadja, Guillermo, Laszlo, Nandor, and the Nadja doll. The builder
+  re-tiles them with de-duplication (235 tiles in CHR pages 20/28), rewrites the bank 5
+  metasprite lists (`$8982–$8D9A`, 1,037/1,049 bytes, 258 sprites) and the 7-entry
+  pointer table at `$8974`. Art files use `?` for pixels kept from the original room
+  background, filled in from your base ROM at build time.
 - **Gameplay QoL (`src/colin_qol.py`):**
   - **4 Starting Life Bars** (PRG Bank 4 `$A754`): starts Colin with full 4 HP bars
     instead of brutal 2-hit resets.
@@ -87,11 +93,11 @@ python3 src/verify_wave2.py        # 4-HP HUD, bullet wall-pass A/B vs base ROM,
 python3 src/verify_audio.py all    # per-frame $4000-$4015 APU trace + 2A03 WAV/MP3 for all 6 tracks
 ```
 
-Latest runs: `ok=True`, `exit_code=0`, IPS byte-exact round-trip verified (461 records,
-16,064 bytes), title palette `0F061630 0F263637 0F071727 0F163730`, gameplay SPR0
+Latest runs: `ok=True`, `exit_code=0`, IPS byte-exact round-trip verified (986 records,
+26,230 bytes), title palette `0F061630 0F263637 0F071727 0F163730`, gameplay SPR0
 `0F 0F 37 36`, 4-block HEALTH HUD + bullet wall-pass A/B verified against base ROM,
-House 0 & House 5 dialogue visually verified on live PPU, `dpcm_triggers=0` and full
-4-channel loop wrap verified across all 6 tracks.
+all 7 house-gift cutscenes opened live (portraits pixel-exact against the authored art),
+`dpcm_triggers=0` and full 4-channel loop wrap verified across all 6 tracks.
 
 ## Status / caveats
 

@@ -10,6 +10,7 @@ from pathlib import Path
 
 import colin_art
 import colin_music
+import colin_portraits
 import colin_qol
 import colin_text
 
@@ -26,6 +27,8 @@ print('MUSIC:', music_stats)
 colin_art.apply(rom)
 text_stats = colin_text.apply_text(rom)
 print('TEXT:', text_stats)
+portrait_stats = colin_portraits.apply_portraits(rom)
+print('PORTRAITS:', portrait_stats)
 qol_stats = colin_qol.apply_qol(rom)
 print('QOL:', qol_stats)
 

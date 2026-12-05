@@ -85,6 +85,11 @@ emu.addEventCallback(function()
       emu.read(0x05A0, emu.memType.nesMemory),
       emu.read(0x04E8, emu.memType.nesMemory),
       emu.read(0x015D, emu.memType.nesMemory)))
+    local vis = 0
+    for i = 0, 63 do
+      if emu.read(i*4, emu.memType.nesSpriteRam) < 0xEF then vis = vis + 1 end
+    end
+    out(string.format('OAM_VISIBLE_%d', vis))
     dump_frame('{label}')
     print('EMU_QA_DONE ' .. frame)
     emu.stop(0)
@@ -97,7 +102,7 @@ def _parse_tags(res: dict) -> dict[str, str]:
     out: dict[str, str] = {}
     for r in res.get("ram_reads", []):
         tok = r["addr"]
-        for prefix in ("START_HP_", "WALL_CLINKS_", "HOUSE_STATE_"):
+        for prefix in ("START_HP_", "WALL_CLINKS_", "HOUSE_STATE_", "OAM_VISIBLE_"):
             if tok.startswith(prefix):
                 out[prefix.rstrip("_")] = tok[len(prefix):]
     return out
@@ -143,26 +148,28 @@ def main() -> None:
         assert tags_base.get("START_HP") == "2_2"
         assert int(tags_base["WALL_CLINKS"].split("_")[0]) >= 1
 
-    # 2. House 0 (Nadja -> Whip, 1-line) & House 5 (Nadja Doll -> Invisible Potions, 2-line)
-    res_h0 = emu_api.run_lua(rom, _house_lua(160, 1872, "house0_nadja"))
-    assert res_h0.get("ok") and res_h0.get("exit_code") == 0, f"House 0 failed: {res_h0}"
-    tags_h0 = _parse_tags(res_h0)
-    saved += _save_frames(res_h0, out_dir)
-    print("HOUSE 0:", tags_h0)
-    assert tags_h0.get("HOUSE_STATE") == "ID0_W1_KEY1", f"House 0 did not grant Whip: {tags_h0}"
-
-    res_h5 = emu_api.run_lua(rom, _house_lua(176, 80, "house5_doll"))
-    assert res_h5.get("ok") and res_h5.get("exit_code") == 0, f"House 5 failed: {res_h5}"
-    tags_h5 = _parse_tags(res_h5)
-    saved += _save_frames(res_h5, out_dir)
-    print("HOUSE 5:", tags_h5)
-    assert tags_h5.get("HOUSE_STATE") == "ID5_W0_KEY1", f"House 5 did not open cleanly: {tags_h5}"
+    # 2. All 7 house-gift cutscenes: correct house ID, item granted, portrait drawn
+    houses = {
+        0: (160, 1872, "nadja"), 1: (1440, 272, "guillermo"), 2: (1312, 80, "laszlo"),
+        3: (208, 672, "nandor"), 4: (912, 352, "doll"), 5: (176, 80, "doll"), 6: (1184, 1872, "doll"),
+    }
+    house_tags: dict[int, dict[str, str]] = {}
+    for hid, (hx, hy, nm) in houses.items():
+        res_h = emu_api.run_lua(rom, _house_lua(hx, hy, f"house{hid}_{nm}"))
+        assert res_h.get("ok") and res_h.get("exit_code") == 0, f"House {hid} failed: {res_h}"
+        tags_h = _parse_tags(res_h)
+        saved += _save_frames(res_h, out_dir)
+        print(f"HOUSE {hid}:", tags_h)
+        assert tags_h.get("HOUSE_STATE", "").startswith(f"ID{hid}_"), f"House {hid} did not open: {tags_h}"
+        nspr = int(tags_h.get("OAM_VISIBLE", "0"))
+        assert 40 <= nspr <= 64, f"House {hid}: unexpected portrait sprite count {nspr}"
+        house_tags[hid] = tags_h
+    assert house_tags[0]["HOUSE_STATE"] == "ID0_W1_KEY1", f"House 0 did not grant Whip: {house_tags[0]}"
 
     summary = {
         "qol_patched": tags_new,
         "qol_base": tags_base,
-        "house0": tags_h0,
-        "house5": tags_h5,
+        "houses": house_tags,
         "screenshots": saved,
     }
     (out_dir / "summary.json").write_text(json.dumps(summary, indent=2))

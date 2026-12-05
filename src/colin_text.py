@@ -16,14 +16,15 @@ STR_POOL_END = 0x8974
 STR_POOL_SIZE = STR_POOL_END - STR_POOL_START
 
 # 7 house-gift entries (index matches $05A0 house ID in Bank 5 $834B)
+# Houses 4-6 share one portrait (originally Thing ×3), now the Nadja doll ×3.
 HOUSE_GIFTS: list[list[str]] = [
     ["NADJA GIVES YOU A WHIP."],                 # 0: Whip (was Morticia)
-    ["GUILLERMO GIVES YOU", "VICE GRIPS."],      # 1: Vice Grips (was Wednesday)
+    ["GUILLERMO GIVES", "VICE GRIPS."],          # 1: Vice Grips (was Wednesday)
     ["LASZLO GIVES YOU TNT."],                   # 2: TNT (was Pugsly)
     ["NANDOR GIVES YOU NOOSES."],                # 3: Nooses (was Mama)
-    ["THE GUIDE GIVES POTIONS."],                # 4: Potions (was Thing)
+    ["NADJA DOLL GIVES POTIONS."],               # 4: Potions (was Thing)
     ["NADJA DOLL GIVES", "INVISIBLE POTIONS."],   # 5: Invisible Potions (was Thing)
-    ["SEAN GIVES YOU MISSILES."],                # 6: Missiles (was Thing)
+    ["NADJA DOLL GIVES MISSILES."],              # 6: Missiles (was Thing)
 ]
 
 ROW_BASES = (0x22C0, 0x2300)  # centered rows 22 and 24 in nametable $2000
