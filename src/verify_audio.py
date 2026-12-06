@@ -31,8 +31,17 @@ NOISE_PERIODS = [4, 8, 16, 32, 64, 96, 128, 160, 202, 254, 380, 508, 762, 1016, 
 NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
 
 
+QUEUED_TRACK_IDS: dict[str, int] = {
+    'boss': 0x03,
+    'sewer': 0x04,
+    'maze': 0x06,
+    'gameover': 0x08,
+}
+
+
 def capture_apu_via_mesen(rom_path: Path, mode: str, duration_frames: int) -> list[dict]:
     """Run rom_path in Mesen2 via emu-qa and log per-frame $4000-$4015 register writes."""
+    queue_lua = ''
     if mode == 'title':
         # Press Start once at f65..70 to skip the opening UFO cutscene and enter Title Screen cleanly
         start_cap = 115
@@ -43,6 +52,19 @@ def capture_apu_via_mesen(rom_path: Path, mode: str, duration_frames: int) -> li
         start_cap = 260
         end_frame = start_cap + duration_frames
         schedule_lua = 'local schedule = {{65, 70, {start=true}}, {135, 140, {start=true}}, {200, 205, {start=true}}}'
+    elif mode in QUEUED_TRACK_IDS:
+        # Boot cleanly into gameplay, then queue the exact track ID into $0091 (game sound queue)
+        # so the real Bank-3 Sunsoft driver loads and plays its header on the 2A03 hardware.
+        tid = QUEUED_TRACK_IDS[mode]
+        start_cap = 280
+        end_frame = start_cap + duration_frames
+        schedule_lua = 'local schedule = {{65, 70, {start=true}}, {135, 140, {start=true}}, {200, 205, {start=true}}}'
+        queue_lua = (
+            f'if frame == 272 then '
+            f'emu.write(0x0091, 0x{tid:02X}, emu.memType.nesMemory); '
+            f'emu.write(0x0090, 0x02, emu.memType.nesMemory) '
+            f'end'
+        )
     else:
         raise ValueError(mode)
 
@@ -65,6 +87,7 @@ emu.addEventCallback(function()
   for _, s in ipairs(schedule) do
     if frame >= s[1] and frame <= s[2] then pending = s[3] end
   end
+  {queue_lua}
   if frame == {start_cap} then dump_frame('{mode}') end
   if frame >= {start_cap} and frame < {end_frame} then
     out(string.format('A_%02X%02X%02X%02X%02X%02X%02X%02X%02X%02X%02X%02X%02X%02X%02X%02X_%d',
@@ -219,16 +242,46 @@ def render_2a03(frames: list[dict], out_wav: Path) -> dict:
     }
 
 
+ALL_TARGETS = [
+    ('title', 2160, 'title_youre_dead_nes.wav'),
+    ('overworld', 1920, 'overworld_bgm_nes.wav'),
+    ('boss', 1650, 'boss_vampiric_council_nes.wav'),
+    ('sewer', 1560, 'sewer_stalker_nes.wav'),
+    ('maze', 1200, 'maze_small_talk_nes.wav'),
+    ('gameover', 1260, 'gameover_drained_nes.wav'),
+]
+
+
 def main() -> None:
     rom = ROOT / 'build/colins-quest.nes'
-    mode = sys.argv[1] if len(sys.argv) > 1 else 'both'
-    targets = [('title', 2160, 'title_youre_dead_nes.wav'), ('overworld', 1920, 'overworld_bgm_nes.wav')]
-    if mode != 'both':
-        targets = [t for t in targets if t[0] == mode]
+    mode = sys.argv[1] if len(sys.argv) > 1 else 'all'
+    if mode == 'all':
+        targets = ALL_TARGETS
+    elif mode == 'both':
+        targets = ALL_TARGETS[:2]
+    elif mode == 'wave2':
+        targets = ALL_TARGETS[2:]
+    else:
+        targets = [t for t in ALL_TARGETS if t[0] == mode]
+        assert targets, f'Unknown audio verify mode: {mode}'
     summary = {}
     for m, nframes, fname in targets:
         frames = capture_apu_via_mesen(rom, m, nframes)
         stats = render_2a03(frames, ROOT / 'analysis' / fname)
+        assert stats['dpcm_triggers'] == 0, f'{m}: unexpected DPCM triggers: {stats}'
+        for ch in ('sq1', 'sq2', 'tri', 'noi'):
+            assert stats['active_pct'][ch] > 5.0, f'{m}: channel {ch} inactive: {stats}'
+        expected_key = {
+            'title': ('sq1', {'G4', 'D5'}),
+            'overworld': ('sq1', {'D5', 'A4'}),
+            'boss': ('sq1', {'E5', 'G5'}),
+            'sewer': ('tri', {'A2', 'E3'}),
+            'maze': ('sq1', {'C5', 'D#5'}),
+            'gameover': ('sq1', {'A#4', 'A4'}),
+        }
+        ech, enotes = expected_key[m]
+        got_notes = set(stats['top_pitches'][ech][:6])
+        assert enotes & got_notes, f'{m}: wrong melody played? expected any of {enotes} in {ech} top6 {got_notes}'
         summary[m] = stats
         print(f'=== {m.upper()} ===')
         print(json.dumps(stats, indent=2))
